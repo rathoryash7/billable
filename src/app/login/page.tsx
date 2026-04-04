@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { parseApiResponse } from "@/lib/parse-api-response";
+
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -21,9 +23,15 @@ export default function LoginPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        setError(data.error ?? "Could not sign in");
+      const result = await parseApiResponse<{ error?: string; user?: unknown }>(
+        res,
+      );
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      if (!result.data.user) {
+        setError("Invalid sign-in response from server.");
         return;
       }
       router.push("/dashboard");

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { parseApiResponse } from "@/lib/parse-api-response";
+
 export default function SignupPage() {
   const router = useRouter();
   const [name, setName] = useState("");
@@ -28,9 +30,15 @@ export default function SignupPage() {
           password,
         }),
       });
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        setError(data.error ?? "Could not create account");
+      const result = await parseApiResponse<{ error?: string; user?: unknown }>(
+        res,
+      );
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      if (!result.data.user) {
+        setError("Invalid sign-up response from server.");
         return;
       }
       router.push("/dashboard");

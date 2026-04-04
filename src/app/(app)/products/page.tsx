@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 
+import { parseApiResponse } from "@/lib/parse-api-response";
+
 type Product = {
   id: string;
   name: string;
@@ -30,15 +32,12 @@ export default function ProductsPage() {
   async function fetchProducts() {
     setError(null);
     const res = await fetch("/api/products", { credentials: "include" });
-    if (!res.ok) {
-      const data = (await res.json().catch(() => null)) as
-        | { error?: string }
-        | null;
-      setError(data?.error ?? "Failed to load products");
+    const result = await parseApiResponse<Product[]>(res);
+    if (!result.ok) {
+      setError(result.error);
       return;
     }
-    const data = (await res.json()) as Product[];
-    setProducts(data);
+    setProducts(Array.isArray(result.data) ? result.data : []);
   }
 
   useEffect(() => {
@@ -71,11 +70,9 @@ export default function ProductsPage() {
       body: JSON.stringify(body),
     });
 
-    if (!res.ok) {
-      const data = (await res.json().catch(() => null)) as
-        | { error?: string }
-        | null;
-      setError(data?.error ?? "Failed to save product");
+    const saveResult = await parseApiResponse<unknown>(res);
+    if (!saveResult.ok) {
+      setError(saveResult.error);
       return;
     }
 
@@ -105,11 +102,9 @@ export default function ProductsPage() {
       method: "DELETE",
       credentials: "include",
     });
-    if (!res.ok) {
-      const data = (await res.json().catch(() => null)) as
-        | { error?: string }
-        | null;
-      setError(data?.error ?? "Failed to delete product");
+    const delResult = await parseApiResponse<unknown>(res);
+    if (!delResult.ok) {
+      setError(delResult.error);
       return;
     }
     await fetchProducts();

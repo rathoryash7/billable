@@ -26,33 +26,63 @@ export async function POST(request: Request) {
   const { name, email, password, businessName } = parsed.data;
   const normalizedEmail = email.trim().toLowerCase();
 
-  const existing = await prisma.user.findUnique({
-    where: { email: normalizedEmail },
-  });
-  if (existing) {
-    return jsonError("An account with this email already exists", 409);
+  try {
+    const existing = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
+    if (existing) {
+      return jsonError("An account with this email already exists", 409);
+    }
+
+    const passwordHash = await hashPassword(password);
+
+    const user = await prisma.user.create({
+      data: {
+        name: name.trim(),
+        email: normalizedEmail,
+        password: passwordHash,
+        businessName: businessName.trim(),
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        businessName: true,
+        createdAt: true,
+      },
+    });
+
+    const token = await signSessionToken(user.id, user.email);
+    const res = NextResponse.json({ user });
+    res.cookies.set(AUTH_COOKIE_NAME, token, getAuthCookieOptions());
+    return res;
+  } catch (e) {
+    console.error("[auth/signup]", e);
+    const msg = e instanceof Error ? e.message : String(e);
+    if (msg.includes("JWT_SECRET")) {
+      return jsonError(
+        "JWT_SECRET is missing. Add a long random string to .env, then restart the dev server.",
+        503,
+      );
+    }
+    if (
+      msg.includes("P1001") ||
+      /can't reach database|database server/i.test(msg)
+    ) {
+      return jsonError(
+        "Cannot connect to PostgreSQL. Start the database service and check DATABASE_URL in .env.",
+        503,
+      );
+    }
+    if (/EPERM|query_engine|\.dll\.node/i.test(msg)) {
+      return jsonError(
+        "Prisma engine file is locked or failed to install (common under OneDrive). Stop npm run dev, pause sync for this folder, delete node_modules/.prisma, run npx prisma generate, then start dev again.",
+        503,
+      );
+    }
+    return jsonError(
+      "Sign-up failed unexpectedly. Check the terminal running the dev server for the full error.",
+      503,
+    );
   }
-
-  const passwordHash = await hashPassword(password);
-
-  const user = await prisma.user.create({
-    data: {
-      name: name.trim(),
-      email: normalizedEmail,
-      password: passwordHash,
-      businessName: businessName.trim(),
-    },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      businessName: true,
-      createdAt: true,
-    },
-  });
-
-  const token = await signSessionToken(user.id, user.email);
-  const res = NextResponse.json({ user });
-  res.cookies.set(AUTH_COOKIE_NAME, token, getAuthCookieOptions());
-  return res;
 }

@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 
+import { parseApiResponse } from "@/lib/parse-api-response";
+
 type Customer = {
   id: string;
   name: string;
@@ -27,15 +29,12 @@ export default function CustomersPage() {
   async function fetchCustomers() {
     setError(null);
     const res = await fetch("/api/customers", { credentials: "include" });
-    if (!res.ok) {
-      const data = (await res.json().catch(() => null)) as
-        | { error?: string }
-        | null;
-      setError(data?.error ?? "Failed to load customers");
+    const result = await parseApiResponse<Customer[]>(res);
+    if (!result.ok) {
+      setError(result.error);
       return;
     }
-    const data = (await res.json()) as Customer[];
-    setCustomers(data);
+    setCustomers(Array.isArray(result.data) ? result.data : []);
   }
 
   useEffect(() => {
@@ -67,11 +66,9 @@ export default function CustomersPage() {
       body: JSON.stringify(body),
     });
 
-    if (!res.ok) {
-      const data = (await res.json().catch(() => null)) as
-        | { error?: string }
-        | null;
-      setError(data?.error ?? "Failed to save customer");
+    const saveResult = await parseApiResponse<unknown>(res);
+    if (!saveResult.ok) {
+      setError(saveResult.error);
       return;
     }
 
@@ -99,11 +96,9 @@ export default function CustomersPage() {
       method: "DELETE",
       credentials: "include",
     });
-    if (!res.ok) {
-      const data = (await res.json().catch(() => null)) as
-        | { error?: string }
-        | null;
-      setError(data?.error ?? "Failed to delete customer");
+    const delResult = await parseApiResponse<unknown>(res);
+    if (!delResult.ok) {
+      setError(delResult.error);
       return;
     }
     await fetchCustomers();

@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 
+import { parseApiResponse } from "@/lib/parse-api-response";
+
 type Product = {
   id: string;
   name: string;
@@ -45,16 +47,21 @@ export default function InvoicesPage() {
 
   async function fetchProducts() {
     const res = await fetch("/api/products", { credentials: "include" });
-    if (!res.ok) {
-      const data = (await res.json().catch(() => null)) as
-        | { error?: string }
-        | null;
-      setError(data?.error ?? "Failed to load products");
+    const result = await parseApiResponse<
+      Array<{
+        id: string;
+        name: string;
+        price: string;
+        taxRate: string;
+      }>
+    >(res);
+    if (!result.ok) {
+      setError(result.error);
       return;
     }
-    const data = (await res.json()) as Product[];
+    const rows = Array.isArray(result.data) ? result.data : [];
     setProducts(
-      data.map((p) => ({
+      rows.map((p) => ({
         id: p.id,
         name: p.name,
         price: p.price,
@@ -65,32 +72,24 @@ export default function InvoicesPage() {
 
   async function fetchCustomers() {
     const res = await fetch("/api/customers", { credentials: "include" });
-    if (!res.ok) {
-      const data = (await res.json().catch(() => null)) as
-        | { error?: string }
-        | null;
-      setError(data?.error ?? "Failed to load customers");
+    const result = await parseApiResponse<
+      Array<{ id: string; name: string; companyName: string | null }>
+    >(res);
+    if (!result.ok) {
+      setError(result.error);
       return;
     }
-    const data = (await res.json()) as Array<{
-      id: string;
-      name: string;
-      companyName: string | null;
-    }>;
-    setCustomers(data);
+    setCustomers(Array.isArray(result.data) ? result.data : []);
   }
 
   async function fetchInvoices() {
     const res = await fetch("/api/invoices", { credentials: "include" });
-    if (!res.ok) {
-      const data = (await res.json().catch(() => null)) as
-        | { error?: string }
-        | null;
-      setError(data?.error ?? "Failed to load invoices");
+    const result = await parseApiResponse<InvoiceListItem[]>(res);
+    if (!result.ok) {
+      setError(result.error);
       return;
     }
-    const data = (await res.json()) as InvoiceListItem[];
-    setInvoices(data);
+    setInvoices(Array.isArray(result.data) ? result.data : []);
   }
 
   useEffect(() => {
@@ -147,11 +146,9 @@ export default function InvoicesPage() {
       body: JSON.stringify(payload),
     });
 
-    if (!res.ok) {
-      const data = (await res.json().catch(() => null)) as
-        | { error?: string }
-        | null;
-      setError(data?.error ?? "Failed to create invoice");
+    const createResult = await parseApiResponse<unknown>(res);
+    if (!createResult.ok) {
+      setError(createResult.error);
       return;
     }
 
@@ -169,11 +166,9 @@ export default function InvoicesPage() {
       body: JSON.stringify({ status }),
     });
 
-    if (!res.ok) {
-      const data = (await res.json().catch(() => null)) as
-        | { error?: string }
-        | null;
-      setError(data?.error ?? "Failed to update invoice status");
+    const patchResult = await parseApiResponse<unknown>(res);
+    if (!patchResult.ok) {
+      setError(patchResult.error);
       return;
     }
     await fetchInvoices();
